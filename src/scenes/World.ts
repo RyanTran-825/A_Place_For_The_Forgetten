@@ -8,6 +8,7 @@ import * as C from '../data/content';
 import { FH } from '../art/characters';
 
 type Dir = 'down' | 'up' | 'left' | 'right';
+const hashN = (x: number, y: number, k: number) => { let h = (x * 374761393 + y * 668265263 + k * 982451653) | 0; h = (h ^ (h >>> 13)) * 1274126177; h = h ^ (h >>> 16); return ((h >>> 0) % 10000) / 10000; };
 interface Ent { spr: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite; solid?: { x: number; y: number; w: number; h: number }; interact?: { id: string; label: string }; key: string; extra?: Phaser.GameObjects.GameObject[]; light?: { img: Phaser.GameObjects.Image; cond: string; base: number; flick: number } }
 
 const DIRROW: Record<Dir, number> = { down: 0, up: 1, right: 2, left: 3 };
@@ -27,11 +28,13 @@ export class World extends Phaser.Scene {
   areaId = ''; areaName = ''; lastTrig = new Set<string>(); camC = { x: 0, y: 0 }; zoom = 1; camOverride: { x: number; y: number } | null = null;
   timeAcc = 0; hudAcc = 0; chimeT = 0; autosaveT = 0; touch = { x: 0, y: 0, act: false, run: false };
   flashMem = 0;
+  tufts: { img: Phaser.GameObjects.Image; ph: number }[] = []; puddles: Phaser.GameObjects.Image[] = []; smokes: { em: Phaser.GameObjects.Particles.ParticleEmitter; cond: () => boolean }[] = [];
+  leaves!: Phaser.GameObjects.Particles.ParticleEmitter; motes!: Phaser.GameObjects.Particles.ParticleEmitter; grain!: Phaser.GameObjects.TileSprite; clouds!: Phaser.GameObjects.TileSprite; winRain: Phaser.GameObjects.Particles.ParticleEmitter[] = [];
 
   constructor() { super('world'); }
 
   create(data: { fresh?: boolean }) {
-    this.ents = []; this.npcs = {}; this.npcShadows = {}; this.ghosts = []; this.lightsLayer = []; this.litOverlays = []; this.fireflies = []; this.lastTrig = new Set(); this.busy = false;
+    this.ents = []; this.npcs = {}; this.npcShadows = {}; this.ghosts = []; this.lightsLayer = []; this.litOverlays = []; this.fireflies = []; this.lastTrig = new Set(); this.busy = false; this.tufts = []; this.puddles = []; this.smokes = []; this.winRain = [];
     const W = MW * TS, H = MH * TS;
     for (let i = 0; i < 2; i++) { const w = this.add.tileSprite(0, 0, 106 * TS, H, 'water' + (i * 2)).setOrigin(0).setDepth(-10 + i).setAlpha(i ? 0.45 : 1); this.water.push(w); }
     this.water = this.water.slice(-2);
@@ -57,7 +60,23 @@ export class World extends Phaser.Scene {
       const h = ((x * 7 + y * 13) % 10) / 10; const ox = (h - 0.5) * 6;
       const tex = t === 2 ? ['pine_a', 'pine_b', 'pine_c'][(x + y * 3) % 3] : t === 3 ? 'rock_big' : t === 4 ? 'rock' : ['tree_a', 'tree_b', 'tree_c', 'bush'][(x * 3 + y) % 4];
       this.add.image(x * TS + 8 + ox, y * TS + 15, tex).setOrigin(0.5, 1).setDepth(y * TS + 15).setFlipX(h > 0.5);
+      if (t === 1 || t === 2) this.add.image(x * TS + 10 + ox, y * TS + 14, 'treeshadow').setDepth(-3).setScale(t === 2 ? 0.8 : 1, 1);
     }
+    // ground life: tall grass, wildflowers, pebbles; puddles that only show in the rain
+    for (let y = 1; y < MH - 1; y++) for (let x = 1; x < 105; x++) {
+      const i = y * MW + x; const g = WORLD.g[i]; if (WORLD.solid[i] || WORLD.tree[i]) continue;
+      const h = hashN(x, y, 40);
+      if ((g === T.GRASS || g === T.MEADOW || g === T.WOODS) && h < (g === T.MEADOW ? 0.34 : 0.2)) {
+        const k = hashN(x, y, 41); const tex = k < 0.08 ? 'flowers' : g === T.MEADOW && k < 0.4 ? (k < 0.24 ? 'tuft_c' : 'tuft_d') : ['tuft_a', 'tuft_b', 'tuft_a', 'tuft_b'][Math.floor(k * 4)];
+        const img = this.add.image(x * TS + 2 + hashN(x, y, 42) * 12, y * TS + 6 + hashN(x, y, 43) * 9, tex).setOrigin(0.5, 1); img.setDepth(img.y);
+        if (tex !== 'flowers') this.tufts.push({ img, ph: x * 0.37 + y * 0.11 });
+      } else if (g === T.SAND && h < 0.06) this.add.image(x * TS + 8, y * TS + 10, hashN(x, y, 44) < 0.6 ? 'pebbles' : 'reed').setOrigin(0.5, 1).setDepth(y * TS + 9);
+      else if ((g === T.PATH || g === T.STONE) && h < 0.025) this.puddles.push(this.add.image(x * TS + 8, y * TS + 8, 'puddle').setDepth(-2).setVisible(false));
+    }
+    // chimney smoke (Elian's cottage only smokes once he has gone home; the blue house once the woods are remembered)
+    const smoke = (x: number, y: number, cond: () => boolean) => { const em = this.add.particles(x, y, 'puff', { lifespan: 4200, speedY: { min: -9, max: -6 }, speedX: { min: 2, max: 6 }, scale: { start: 0.5, end: 1.6 }, alpha: { start: 0.55, end: 0 }, frequency: 650, quantity: 1 }).setDepth(y + 400); this.smokes.push({ em, cond }); };
+    smoke(45 * TS + 123, 49 * TS + 1, () => true); smoke(58 * TS + 100, 50 * TS + 1, () => true);
+    smoke(10 * TS + 74, 43 * TS + 1, () => C.smokeOn('cottage')); smoke(43 * TS + 35, 20 * TS + 1, () => C.smokeOn('library')); smoke(9 * TS + 84, 6 * TS + 1, () => C.smokeOn('bluehouse'));
     // player
     this.pshadow = this.add.image(0, 0, 'shadow');
     this.player = this.add.sprite(0, 0, 'ch_player', 0).setOrigin(0.5, (FH - 1) / FH);
@@ -70,6 +89,10 @@ export class World extends Phaser.Scene {
     this.fog = this.add.tileSprite(0, 0, 480, 270, 'fog').setOrigin(0).setScrollFactor(0).setDepth(100003).setAlpha(0).setTint(0xb8c4e8);
     this.rain = this.add.particles(0, 0, 'rain', { x: { min: -40, max: 520 }, y: -10, speedY: { min: 380, max: 460 }, speedX: { min: -70, max: -50 }, lifespan: 800, quantity: 3, frequency: 16, alpha: { start: 0.8, end: 0.3 } }).setScrollFactor(0).setDepth(100004);
     this.rain.stop();
+    this.leaves = this.add.particles(0, 0, 'leaf', { x: { min: -20, max: 500 }, y: -6, speedY: { min: 10, max: 22 }, speedX: { min: 6, max: 22 }, rotate: { min: 0, max: 360 }, lifespan: 14000, frequency: 900, quantity: 1, alpha: { start: 0.9, end: 0.4 } }).setScrollFactor(0).setDepth(100004);
+    this.motes = this.add.particles(0, 0, 'mote', { x: { min: 0, max: 480 }, y: { min: 0, max: 270 }, speedY: { min: -3, max: 2 }, speedX: { min: -2, max: 3 }, lifespan: 5000, frequency: 160, alpha: { onEmit: () => 0, onUpdate: (_p: any, _k: string, t: number) => Math.sin(t * Math.PI) * 0.85 } as any, blendMode: Phaser.BlendModes.ADD }).setScrollFactor(0).setDepth(100003);
+    this.clouds = this.add.tileSprite(0, 0, 480, 270, 'cloudshadow').setOrigin(0).setScrollFactor(0).setDepth(99990).setAlpha(0);
+    this.grain = this.add.tileSprite(0, 0, 480, 270, 'grain').setOrigin(0).setScrollFactor(0).setDepth(100010).setAlpha(0.045).setBlendMode(Phaser.BlendModes.OVERLAY);
     for (let i = 0; i < 46; i++) { const img = this.add.image(0, 0, 'glow_ff').setBlendMode(Phaser.BlendModes.ADD).setDepth(100002).setScale(0.55).setAlpha(0); this.fireflies.push({ img, x: 0, y: 0, vx: 0, vy: 0, ph: Math.random() * 6 }); }
     // camera fx
     const cam = this.cameras.main; cam.setRoundPixels(true); cam.setBackgroundColor(0x0d0b12);
@@ -109,7 +132,7 @@ export class World extends Phaser.Scene {
   // ---------------------------------------------------------------- world content
   refresh() {
     for (const e of this.ents) { e.spr.destroy(); e.extra?.forEach(o => o.destroy()); e.light?.img.destroy(); }
-    this.ents = [];
+    this.ents = []; this.winRain = [];
     for (const d of C.decor()) {
       const spr = this.add.image(d.x * TS, d.y * TS, d.tex).setOrigin(0.5, 1).setDepth(d.depth ?? d.y * TS + (d.dz || 0));
       if (d.flipX) spr.setFlipX(true); if (d.alpha !== undefined) spr.setAlpha(d.alpha); if (d.tint) spr.setTint(d.tint); if (d.scale) spr.setScale(d.scale); if (d.angle) spr.setAngle(d.angle);
@@ -117,7 +140,8 @@ export class World extends Phaser.Scene {
       const e: Ent = { spr, key: d.key || d.tex, interact: d.interact };
       if (d.solid) e.solid = { x: d.x * TS - d.solid[0] / 2, y: d.y * TS - d.solid[1], w: d.solid[0], h: d.solid[1] };
       if (d.sparkle) { const sp = this.add.image(d.x * TS, d.y * TS - 6, 'sparkle').setDepth(d.y * TS + 1).setBlendMode(Phaser.BlendModes.ADD); this.tweens.add({ targets: sp, alpha: { from: 0.1, to: 1 }, scale: { from: 0.6, to: 1.1 }, duration: 700, yoyo: true, repeat: -1, delay: Math.random() * 800 }); e.extra = [sp]; }
-      if (d.light) { const g = this.add.image(d.x * TS + (d.light.ox || 0), d.y * TS + (d.light.oy || 0), d.light.tex || 'glow_warm').setBlendMode(Phaser.BlendModes.ADD).setDepth(100001).setScale(d.light.r || 0.6); e.light = { img: g, cond: d.light.cond || 'night', base: d.light.base ?? 0.6, flick: d.light.flick ?? 0.06 }; }
+      if (d.tex === 'window_in') { const wr = this.add.particles(d.x * TS, d.y * TS - 18, 'rain', { x: { min: -11, max: 11 }, y: { min: 0, max: 2 }, speedY: { min: 30, max: 60 }, lifespan: 260, frequency: 70, alpha: { start: 0.7, end: 0 }, scaleY: { min: 0.5, max: 1 } }).setDepth(spr.depth + 1); wr.stop(); this.winRain.push(wr); e.extra = [...(e.extra || []), wr]; }
+      if (d.light) { const g = this.add.image(d.x * TS + (d.light.ox || 0), d.y * TS + (d.light.oy || 0), d.light.tex || 'glow_warm').setBlendMode(Phaser.BlendModes.ADD).setDepth(d.light.tex === 'shaft' ? 3 : 100001).setScale(d.light.r || 0.6); if (d.light.tex === 'shaft') g.setOrigin(0.5, 0); e.light = { img: g, cond: d.light.cond || 'night', base: d.light.base ?? 0.6, flick: d.light.flick ?? 0.06 }; }
       this.ents.push(e);
     }
     // npcs
@@ -243,7 +267,7 @@ export class World extends Phaser.Scene {
       const prev = this.areaId; this.areaId = id; this.areaName = name; if (prev && !force && !S.room) ui.toast(name);
     }
     const ar = S.areas[id] || 'remembered';
-    this.satTarget = ar === 'forgotten' ? -0.42 : ar === 'remembered' ? -0.12 : 0.1;
+    this.satTarget = ar === 'forgotten' ? -0.34 : ar === 'remembered' ? -0.06 : 0.08;
     // music + ambience
     const th: Record<string, Theme> = { postoffice: 'hub', cafe: 'hub', pier: 'hub', beach: 'hub', island: 'hub', station: 'station', cottage: 'station', garden: 'garden', library: 'library', woods: 'woods', bluehouse: 'woods', lighthouse: 'lighthouse' };
     let theme = th[id] || 'hub'; if (theme === 'hub' && isNight() && !S.room) theme = 'night'; if (this.flashMem > 0) theme = 'memory';
@@ -253,12 +277,12 @@ export class World extends Phaser.Scene {
     audio.setAmb(S.room ? 0.15 : ['pier', 'beach'].includes(id) ? 1 : 0.55, raining ? (S.room ? 0.35 : 1) : 0, id === 'woods' ? 0.9 : id === 'lighthouse' ? 0.7 : 0.15);
   }
   updateLights(dt: number) {
-    const n = this.night(); const raining = C.raining();
+    const n = this.night(); const raining = C.raining(); const cam = this.cameras.main;
     // ambient color
     let col: [number, number, number];
     if (S.room) { const nightIn = (S.time / 60 >= 19.5 || S.time / 60 < 5) ? 1 : 0; col = nightIn ? [196, 178, 190] : [246, 236, 224]; if (S.room === 'library' && !C.buildingLit('library')) col = [92, 92, 128]; if (S.room === 'bluehouse') col = [150, 160, 200]; }
     else {
-      const h = S.time / 60; const day: [number, number, number] = [255, 250, 242], gold: [number, number, number] = [255, 214, 176], dusk: [number, number, number] = [196, 140, 170], nite: [number, number, number] = [74, 88, 150], dawn: [number, number, number] = [214, 184, 206];
+      const h = S.time / 60; const day: [number, number, number] = [252, 248, 240], gold: [number, number, number] = [255, 208, 168], dusk: [number, number, number] = [184, 150, 196], nite: [number, number, number] = [66, 78, 138], dawn: [number, number, number] = [206, 184, 214];
       const L = (a: number[], b: number[], t: number) => a.map((v, i) => v + (b[i] - v) * Math.max(0, Math.min(1, t))) as [number, number, number];
       if (h >= 6.5 && h < 16) col = day; else if (h >= 16 && h < 18) col = L(day, gold, (h - 16) / 2); else if (h >= 18 && h < 19) col = L(gold, dusk, h - 18); else if (h >= 19 && h < 20.5) col = L(dusk, nite, (h - 19) / 1.5);
       else if (h >= 20.5 || h < 4.5) col = nite; else if (h < 5.5) col = L(nite, dawn, h - 4.5); else col = L(dawn, day, h - 5.5);
@@ -271,7 +295,7 @@ export class World extends Phaser.Scene {
     const nightLike = S.room ? ((S.time / 60 >= 19.5 || S.time / 60 < 5) ? 0.8 : 0.25) : n;
     for (const L of this.lightsLayer) L.img.setAlpha(Math.max(0, L.cond() * (L.base + Math.sin(this.animT * 7 + L.ph) * L.flick)));
     for (const o of this.litOverlays) o.img.setAlpha(o.cond() ? n * 0.85 : 0);
-    for (const e of this.ents) if (e.light) { const on = e.light.cond === 'always' ? Math.max(0.35, nightLike) : e.light.cond === 'night' ? nightLike : 0; e.light.img.setAlpha(on * (e.light.base + Math.sin(this.animT * 6 + e.spr.x) * e.light.flick)); }
+    for (const e of this.ents) if (e.light) { const dayIn = S.room ? (S.time / 60 >= 7 && S.time / 60 < 17.5 ? (raining ? 0.35 : 1) : 0) : 0; const on = e.light.cond === 'always' ? Math.max(0.35, nightLike) : e.light.cond === 'night' ? nightLike : e.light.cond === 'day' ? dayIn : 0; e.light.img.setAlpha(on * (e.light.base + Math.sin(this.animT * 6 + e.spr.x) * e.light.flick)); }
     this.lantern.setPosition(this.player.x, this.player.y - 10).setAlpha(S.items.includes('lantern') && !S.room ? n * (0.55 + Math.sin(this.animT * 9) * 0.03) : 0);
     // lighthouse beam
     const beamOn = C.beamOn() ? n : 0; this.beam.rotation = this.animT * 0.5; this.beam.setAlpha(beamOn * (0.35 + 0.35 * Math.max(0, Math.cos(this.animT * 0.5 + 1)))); this.beamGlow.setAlpha(beamOn * (0.8 + Math.sin(this.animT * 2) * 0.1));
@@ -283,9 +307,21 @@ export class World extends Phaser.Scene {
     // saturation
     this.satCur += (this.satTarget - this.satCur) * Math.min(1, dt * 1.2);
     if (this.cm) { this.cm.reset(); this.cm.saturate(this.satCur); if (this.sepia > 0) this.cm.sepia(true); }
+    // ambient life
+    const wind = Math.sin(this.animT * 0.4) * 0.6 + 0.6; const view = cam.worldView;
+    for (const t of this.tufts) { const im = t.img; if (im.x < view.x - 20 || im.x > view.right + 20 || im.y < view.y - 10 || im.y > view.bottom + 20) continue; im.setAngle(Math.sin(this.animT * 2.2 + t.ph) * 5 * wind + wind * 3); }
+    for (const pd of this.puddles) pd.setVisible(raining && !S.room);
+    for (const sm of this.smokes) { const on = !S.room && sm.cond() && !raining; if (on && !sm.em.emitting) sm.em.start(); else if (!on && sm.em.emitting) sm.em.stop(); }
+    const outdoorsDay = !S.room && n < 0.5 && !raining;
+    if (outdoorsDay && !this.leaves.emitting) this.leaves.start(); else if (!outdoorsDay && this.leaves.emitting) this.leaves.stop();
+    this.leaves.setTexture(this.areaId === 'garden' ? 'petal' : 'leaf');
+    const motesOn = !!S.room && S.room !== 'bluehouse' || (this.areaId === 'woods' && n < 0.5);
+    if (motesOn && !this.motes.emitting) this.motes.start(); else if (!motesOn && this.motes.emitting) this.motes.stop();
+    this.clouds.setAlpha(!S.room && n < 0.6 ? 0.22 * (1 - n) * (raining ? 0.3 : 1) : 0); this.clouds.tilePositionX = cam.scrollX - this.animT * 6; this.clouds.tilePositionY = cam.scrollY - this.animT * 2.5;
+    this.grain.tilePositionX = (this.animT * 977) % 128; this.grain.tilePositionY = (this.animT * 613) % 128;
+    for (const wr of this.winRain) { if (raining && !wr.emitting) wr.start(); else if (!raining && wr.emitting) wr.stop(); }
     // fireflies
     const ffOn = !S.room && n > 0.6 && C.firefliesAt(this.areaId);
-    const cam = this.cameras.main;
     for (const f of this.fireflies) {
       if (!ffOn) { f.img.setAlpha(Math.max(0, f.img.alpha - dt)); continue; }
       if (f.x === 0 || Math.abs(f.x - cam.midPoint.x) > 260 || Math.abs(f.y - cam.midPoint.y) > 160) { f.x = cam.midPoint.x + (Math.random() - 0.5) * 480; f.y = cam.midPoint.y + (Math.random() - 0.5) * 270; }

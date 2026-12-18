@@ -34,7 +34,7 @@ function spots() {
   return spotCache;
 }
 
-export interface Decor { key?: string; tex: string; x: number; y: number; solid?: [number, number]; depth?: number; dz?: number; flipX?: boolean; alpha?: number; tint?: number; scale?: number; angle?: number; sparkle?: boolean; light?: { tex?: string; r?: number; ox?: number; oy?: number; cond?: 'night' | 'always'; base?: number; flick?: number }; interact?: { id: string; label: string } }
+export interface Decor { key?: string; tex: string; x: number; y: number; solid?: [number, number]; depth?: number; dz?: number; flipX?: boolean; alpha?: number; tint?: number; scale?: number; angle?: number; sparkle?: boolean; light?: { tex?: string; r?: number; ox?: number; oy?: number; cond?: 'night' | 'always' | 'day'; base?: number; flick?: number }; interact?: { id: string; label: string } }
 
 // ------------------------------------------------------------ state predicates
 const ch = () => S.chapter;
@@ -48,6 +48,7 @@ export function buildingLit(id: string): boolean {
   return true;
 }
 export function beamOn() { return true; }
+export function smokeOn(id: string) { if (id === 'cottage') return !!f('elian_released'); if (id === 'library') return !!f('library_power'); if (id === 'bluehouse') return !!f('woods_solved'); return true; }
 export function raining() { const h = hr(); return S.day === 0 || (S.day >= 2 && (S.day * 7) % 5 === 1 && h >= 8 && h < 14) || !!f('rain_now'); }
 export function firefliesAt(area: string) { return area === 'woods' ? ch() >= 4 : area === 'garden' ? !!f('garden_bloom_any') : area === 'pier' && !!f('woods_solved'); }
 let musicOv: string | null = null;
@@ -74,6 +75,7 @@ export function decor(): Decor[] {
   D.push({ tex: 'bench', x: 44.5, y: 60.6, solid: [26, 6], interact: { id: 'bench_plaza', label: 'Ngồi nghỉ' } });
   D.push({ tex: 'signpost', x: 48, y: 63.2, solid: [4, 3], interact: { id: 'sign_plaza', label: 'Đọc biển chỉ đường' } });
   D.push({ tex: 'cafe_table', x: 64.2, y: 60.2, solid: [24, 6] }); D.push({ tex: 'plant', x: 59.5, y: 57.6 }); D.push({ tex: 'plant', x: 64.6, y: 57.6 });
+  for (const [x, y] of [[43.2, 57.9], [56.9, 57.9], [40.6, 62.2], [60.4, 62.2]]) D.push({ tex: 'planter', x, y, solid: [24, 6] });
   D.push({ tex: 'crate', x: 40.5, y: 54.5, solid: [12, 5] }); D.push({ tex: 'barrel', x: 41.4, y: 55.2, solid: [10, 4] });
   // pier
   D.push({ tex: 'boat', x: 54.4, y: 77.5, angle: 8 }); D.push({ tex: 'bench', x: 49.0, y: 69.6, angle: 0, interact: { id: 'bench_pier', label: 'Ngồi ngắm biển' }, solid: [8, 6], scale: 0.9 });
@@ -89,6 +91,7 @@ export function decor(): Decor[] {
   D.push({ tex: 'ticketbox', x: 18.6, y: 38.5, solid: [12, 4], interact: { id: 'lostfound', label: 'Hộp đồ thất lạc' } });
   lamp(16.5, 38.6); lamp(29.5, 38.6);
   if (f('watch_returned') && !has('ticket1') && !f('timetable_done')) D.push({ tex: 'px', x: 32.5, y: 40.4, sparkle: true, interact: { id: 'ticket_rail', label: 'Nhặt tấm vé' } });
+  D.push({ tex: 'noticeboard', x: 27.6, y: 38.2, solid: [26, 4], interact: { id: 'station_notice', label: 'Bảng thông báo' } });
   D.push({ tex: 'crate', x: 30.6, y: 37.8, solid: [12, 4] }); D.push({ tex: 'crate', x: 31.4, y: 37.2 });
   // cottage
   D.push({ tex: 'fence_h', x: 10.5, y: 49.7, solid: [16, 3] }); D.push({ tex: 'fence_h', x: 15.5, y: 49.7, solid: [16, 3] });
@@ -122,6 +125,31 @@ export function decor(): Decor[] {
   for (let y = 14; y <= 17; y++) { D.push({ tex: 'fence_v', x: 84, y: y + 0.9, solid: [6, 16], tint: 0x8a8a96 }); D.push({ tex: 'fence_v', x: 91, y: y + 0.9, solid: [6, 16], tint: 0x8a8a96 }); }
   if (!f('gate_open')) D.push({ tex: 'iron_gate', x: 87.5, y: 18.2, solid: [36, 8], interact: { id: 'iron_gate', label: 'Cổng sắt' } });
   // ----- interiors
+  const shaft = (x: number, y: number) => D.push({ tex: 'px', x, y, light: { tex: 'shaft', r: 1, oy: -2, cond: 'day', base: 0.85, flick: 0.04 } });
+  for (const [x, y] of [[110.5, 3.9], [118.5, 3.9], [133.5, 3.9], [136.6, 3.9], [146.5, 3.9], [129.6, 16.9], [143.8, 16.9], [149.4, 16.9]]) shaft(x, y);
+  if (f('library_power')) shaft(115.5, 16.9);
+  // post office: a place that keeps things
+  D.push({ tex: 'wallclock', x: 112.6, y: 3.4, depth: 12 }); D.push({ tex: 'hangplant', x: 120.6, y: 3.6, depth: 13 });
+  D.push({ tex: 'letters', x: 113.0, y: 6.0, dz: 30 }); D.push({ tex: 'stamp_rack', x: 116.0, y: 6.0, dz: 30 }); D.push({ tex: 'teacup', x: 114.6, y: 5.9, dz: 30 });
+  D.push({ tex: 'coatrack', x: 109.4, y: 6.6, solid: [8, 4] }); D.push({ tex: 'umbrella', x: 112.4, y: 10.8 });
+  D.push({ tex: 'photoframe', x: 111.8, y: 9.6, dz: 30 }); D.push({ tex: 'letters', x: 109.9, y: 9.7, dz: 30 }); D.push({ tex: 'books_pile', x: 121.0, y: 8.0 });
+  // café
+  D.push({ tex: 'wallclock', x: 130.6, y: 3.4, depth: 12 }); D.push({ tex: 'hangplant', x: 138.0, y: 3.6, depth: 13 }); D.push({ tex: 'hangplant', x: 125.8, y: 3.8, depth: 13 });
+  D.push({ tex: 'candle', x: 136.4, y: 5.5, dz: 25, light: { r: 0.45, oy: -9, cond: 'always', base: 0.5, flick: 0.18 } });
+  D.push({ tex: 'teacup', x: 133.9, y: 9.0, dz: 25 }); D.push({ tex: 'teacup', x: 130.4, y: 6.0, dz: 30 }); D.push({ tex: 'globe_lamp', x: 138.0, y: 9.4, light: { r: 0.55, oy: -16, cond: 'always', base: 0.45 } });
+  // cottage: everything waiting
+  D.push({ tex: 'wallclock', x: 148.6, y: 3.4, depth: 12 }); D.push({ tex: 'coatrack', x: 143.1, y: 8.8, solid: [8, 4], tint: 0x9fc0a8 });
+  D.push({ tex: 'photoframe', x: 145.6, y: 5.9, dz: 30 }); D.push({ tex: 'letters', x: 147.6, y: 6.0, dz: 30 }); D.push({ tex: 'umbrella', x: 145.0, y: 8.9 });
+  // library
+  D.push({ tex: 'window_in', x: 115.5, y: 16.9, depth: 10 }); D.push({ tex: 'ladder', x: 114.0, y: 18.3, depth: 18.3 * 16 + 2 });
+  D.push({ tex: 'books_pile', x: 118.3, y: 24.4 }); D.push({ tex: 'books_pile', x: 113.0, y: 24.0, flipX: true }); D.push({ tex: 'books_pile', x: 122.0, y: 22.4 });
+  if (!f('library_power')) D.push({ tex: 'candle', x: 113.8, y: 18.9, dz: 30, light: { r: 0.7, oy: -9, cond: 'always', base: 0.8, flick: 0.2 } });
+  // blue house
+  D.push({ tex: 'photoframe', x: 131.4, y: 16.6, depth: 13 }); D.push({ tex: 'hangplant', x: 137.8, y: 16.6, depth: 13, tint: 0xa49a80 });
+  D.push({ tex: 'books_pile', x: 135.4, y: 21.6 }); D.push({ tex: 'teacup', x: 128.6, y: 21.3, dz: 30 });
+  // lighthouse: nineteen years of letters
+  D.push({ tex: 'letters', x: 148.4, y: 21.9, dz: 30 }); D.push({ tex: 'letters', x: 150.4, y: 21.8, dz: 30, flipX: true }); D.push({ tex: 'letters', x: 150.6, y: 24.0 }); D.push({ tex: 'letters', x: 143.0, y: 24.1, flipX: true });
+  D.push({ tex: 'candle', x: 149.4, y: 21.4, dz: 30, light: { r: 0.45, oy: -9, cond: 'always', base: 0.5, flick: 0.18 } }); D.push({ tex: 'wallclock', x: 146.5, y: 16.4, depth: 12 });
   // post office
   D.push({ tex: 'window_in', x: 110.5, y: 3.9, depth: 10 }); D.push({ tex: 'window_in', x: 118.5, y: 3.9, depth: 10 });
   D.push({ tex: 'mailshelf', x: 114.5, y: 4.4, depth: 11, interact: { id: 'po_shelf', label: 'Kệ thư' } });
@@ -140,6 +168,7 @@ export function decor(): Decor[] {
   D.push({ tex: 'table_cloth', x: 135, y: 6.1, solid: [34, 8], interact: { id: 'sunday_table', label: 'Bàn cạnh cửa sổ' } });
   if (f('cafe_done')) D.push({ tex: 'cups', x: 135, y: 5.2, dz: 20 });
   D.push({ tex: 'chair', x: 133.0, y: 6.0, solid: [10, 4] }); D.push({ tex: 'chair', x: 137.0, y: 6.0, solid: [10, 4], flipX: true }); D.push({ tex: 'chair', x: 135, y: 7.0, scale: 0.8 });
+  D.push({ tex: 'rug', x: 134.6, y: 10.8, depth: 1, scale: 0.75, tint: 0x9fb0c8 }); D.push({ tex: 'rug', x: 129.0, y: 9.9, depth: 1, scale: 0.6 });
   D.push({ tex: 'table', x: 134.6, y: 9.6, solid: [34, 8] }); D.push({ tex: 'plant', x: 137.7, y: 10.6 }); D.push({ tex: 'shelf_small', x: 126.4, y: 9.4, solid: [28, 6] });
   D.push({ tex: 'px', x: 130, y: 9, light: { r: 1.1, cond: 'always', base: 0.35, flick: 0.02 } });
   // cottage
@@ -544,6 +573,7 @@ export const scripts: Record<string, (c: Ctx) => Promise<void>> = {
     await c.me('Một cây bút sáp đỏ, mòn gần hết. Ai lại đi tìm một cây bút sáp thất lạc chứ.');
   },
   async ticket_rail(c) { c.give('ticket1'); await c.n('Một tấm vé kẹt giữa hai thanh tà vẹt. "Vé trẻ em · MỘT CHIỀU". Giấy đã ố, nhưng chữ "một chiều" vẫn rõ.'); },
+  async station_notice(c) { await c.n('Những tờ thông báo đã bạc màu. "Tàu thư chạy trước tiên mỗi sáng." "Chuyến cuối ngày luôn trở về ga." Một tờ viết tay, ghim lệch: "Ai thấy chiếc đồng hồ bỏ túi, xin trả lại ông Elian."'); },
   async station_clock(c) { await c.n(f('timetable_done') ? 'Kim đồng hồ ga đã chạy. Tích. Tắc.' : 'Chiếc đồng hồ lớn trên mái ga dừng ở 6 giờ 40.'); },
   async timetable(c) {
     if (f('timetable_done')) { await c.n('Bảng giờ tàu đã ngay ngắn: 05:50 tàu thư · 06:40 Đất liền · 12:15 Đồi Hải Đăng · 18:30 Chuyến về ga.'); return; }

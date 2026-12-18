@@ -50,6 +50,21 @@ export class Boot extends Phaser.Scene {
       const g = x.createLinearGradient(0, 0, W, 0); g.addColorStop(0, 'rgba(255,240,190,.55)'); g.addColorStop(1, 'rgba(255,240,190,0)');
       x.fillStyle = g; x.beginPath(); x.moveTo(0, H / 2 - 3); x.lineTo(W, 0); x.lineTo(W, H); x.lineTo(0, H / 2 + 3); x.fill(); add('beam', c);
     }
+    { // light shaft through a window
+      const W = 44, H = 90; const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d')!;
+      const g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, 'rgba(255,236,190,.42)'); g.addColorStop(1, 'rgba(255,236,190,0)');
+      x.fillStyle = g; x.beginPath(); x.moveTo(8, 0); x.lineTo(30, 0); x.lineTo(44, H); x.lineTo(16, H); x.fill(); add('shaft', c);
+    }
+    { // drifting cloud shadows
+      const S = 512; const c = document.createElement('canvas'); c.width = S; c.height = S; const x = c.getContext('2d')!;
+      for (let i = 0; i < 9; i++) { const px = (i * 173) % S, py = (i * 311) % S, r = 60 + (i * 37) % 70; for (const ox of [-S, 0, S]) for (const oy of [-S, 0, S]) { const g = x.createRadialGradient(px + ox, py + oy, 0, px + ox, py + oy, r); g.addColorStop(0, 'rgba(24,22,48,.9)'); g.addColorStop(0.6, 'rgba(24,22,48,.5)'); g.addColorStop(1, 'rgba(24,22,48,0)'); x.fillStyle = g; x.beginPath(); x.ellipse(px + ox, py + oy, r * 1.6, r, 0, 0, 7); x.fill(); } }
+      add('cloudshadow', c);
+    }
+    { // film grain
+      const S = 128; const c = document.createElement('canvas'); c.width = S; c.height = S; const x = c.getContext('2d')!; const im = x.createImageData(S, S);
+      for (let i = 0; i < S * S; i++) { const v = Math.random() < 0.5 ? 0 : 255; im.data[i * 4] = im.data[i * 4 + 1] = im.data[i * 4 + 2] = v; im.data[i * 4 + 3] = Math.random() < 0.35 ? 255 : 0; }
+      x.putImageData(im, 0, 0); add('grain', c);
+    }
     { // sparkle
       const p = new Pix(7, 7, null); const m = p.mat('#fff6d8', { flat: true }); p.px(3, 0, m); p.px(3, 1, m); p.rect(0, 3, 7, 1, m); p.px(3, 5, m); p.px(3, 6, m); p.rect(2, 2, 3, 3, m); add('sparkle', p.render());
     }

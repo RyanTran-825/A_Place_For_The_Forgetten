@@ -4,6 +4,7 @@ import { ITEMS, MEMORIES, LETTERS, Letter } from '../data/story';
 import { icon } from '../art/icons';
 import { buildPortrait } from '../art/characters';
 import { AREAS, MW, MH } from '../world/layout';
+import { installFrames } from './frames';
 
 const $ = <T extends HTMLElement = HTMLElement>(sel: string, root: ParentNode = document) => root.querySelector(sel) as T;
 function el(tag: string, cls = '', html = ''): HTMLElement { const e = document.createElement(tag); if (cls) e.className = cls; if (html) e.innerHTML = html; return e; }
@@ -21,10 +22,10 @@ class UI {
   dlgOpen = false; modalCount = 0; onSave?: () => Promise<boolean>; onQuit?: () => void; menuOpen = false;
 
   init(root: HTMLElement) {
-    this.root = root;
-    root.innerHTML = `<div id="hud" class="hidden"><div class="area"></div><div class="time"><span class="orb"></span><span class="t"></span></div></div>
+    this.root = root; installFrames();
+    root.innerHTML = `<div id="hud" class="hidden fr-night"><div class="area"></div><div class="time"><span class="orb"></span><span class="t"></span></div></div>
       <div id="hint" class="hidden"><b>WASD</b> đi · <b>Shift</b> chạy · <b>E</b> tương tác<br><b>J</b> nhật ký · <b>I</b> túi đồ · <b>M</b> bản đồ · <b>Esc</b> tạm dừng</div>
-      <div id="goal" class="hidden"></div><div id="prompt" class="hidden"></div><div id="toasts"></div><div id="layer"></div><div id="fade"></div><div id="cine"></div>`;
+      <div id="goal" class="hidden fr-slip"></div><div id="prompt" class="hidden fr-night"></div><div id="toasts"></div><div id="layer"></div><div id="fade"></div><div id="cine"></div>`;
     this.layer = $('#layer', root);
     window.addEventListener('keydown', e => {
       const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
@@ -43,13 +44,13 @@ class UI {
     $('#hud .t', this.root).textContent = `${day === 0 ? 'Đêm đầu tiên' : 'Ngày ' + day} · ${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
     $('#hud .orb', this.root).classList.toggle('moon', night);
   }
-  setGoal(t: string | null) { const g = $('#goal', this.root); g.textContent = t || ''; g.style.visibility = t ? 'visible' : 'hidden'; }
+  setGoal(t: string | null) { const g = $('#goal', this.root); if (g.textContent !== (t || '')) g.textContent = t || ''; g.style.visibility = t ? 'visible' : 'hidden'; }
   prompt(t: string | null) { const p = $('#prompt', this.root); if (!t) { p.classList.add('hidden'); return; } p.innerHTML = `<b>E</b>${esc(t)}`; p.classList.remove('hidden'); }
   toast(text: string, kind: 'item' | 'mem' | 'info' = 'info', ic?: string) {
-    const t = el('div', 'toast' + (kind === 'mem' ? ' mem' : '')); if (ic) { const i = document.createElement('img'); i.src = ic; t.appendChild(i); }
+    const t = el('div', 'toast fr-slip' + (kind === 'mem' ? ' mem' : '')); if (ic) { const i = document.createElement('img'); i.src = ic; t.appendChild(i); }
     t.appendChild(document.createTextNode(text)); const box = $('#toasts', this.root); box.appendChild(t); while (box.children.length > 4) box.firstElementChild!.remove(); setTimeout(() => t.remove(), 4000);
   }
-  hideHintsAfter() { setTimeout(() => $('#hint', this.root).style.opacity = '0.35', 25000); }
+  hideHintsAfter() { setTimeout(() => $('#hint', this.root).style.opacity = '0', 30000); }
 
   // ---------------- dialogue
   say(who: string | null, text: string, mood: 'neutral' | 'sad' | 'smile' = 'neutral', style: '' | 'narr' | 'think' = ''): Promise<void> {
@@ -57,7 +58,7 @@ class UI {
       let d = $('#dlg', this.root);
       if (!d) { d = el('div', 'pe'); d.id = 'dlg'; d.innerHTML = `<img class="por"><div class="body"><div class="name"></div><div class="txt"></div></div><div class="more">▼</div>`; this.root.insertBefore(d, $('#layer', this.root)); }
       this.dlgOpen = true;
-      d.className = 'pe ' + (style || (who ? '' : 'narr'));
+      d.className = 'pe fr-night ' + (style || (who ? '' : 'narr'));
       const por = $('.por', d) as HTMLImageElement;
       const showPor = who && who !== 'player' && who !== 'child' && who !== 'mother' && who !== 'father' && NAMES[who];
       if (showPor) { por.src = portrait(who!, mood); por.classList.remove('none'); } else por.classList.add('none');
@@ -115,7 +116,7 @@ class UI {
   }
   letter(id: string, override?: Letter): Promise<void> {
     const L = override || LETTERS[id]; audio.sfxPlay('page');
-    const p = el('div', 'paper letter', `<h3>${esc(L.title)}</h3><div class="from">${esc(L.from)}${L.date ? ' · ' + esc(L.date) : ''}</div>${L.body.map(b => `<p>${esc(b) || '&nbsp;'}</p>`).join('')}<div class="close-hint">E · đóng</div>`);
+    const p = el('div', 'paper letter', `<i class="stamp"></i><i class="pm"></i><i class="seal"></i><h3>${esc(L.title)}</h3><div class="from">${esc(L.from)}${L.date ? ' · ' + esc(L.date) : ''}</div>${L.body.map(b => `<p>${esc(b) || '&nbsp;'}</p>`).join('')}<div class="close-hint">E · đóng</div>`);
     return this.modal(p, { clickClose: true });
   }
   memoryCard(id: string): Promise<void> {

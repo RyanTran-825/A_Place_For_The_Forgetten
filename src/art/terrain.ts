@@ -3,22 +3,23 @@ import { MW, MH, TS, T, World, fbm, ROOMS } from '../world/layout';
 
 const C = (h: string) => hex(h);
 const P = {
-  sand: [C('#d9c49b'), C('#c9b085'), C('#e8d8b3'), C('#bfa57a')],
-  grass: [C('#6b8a58'), C('#78955f'), C('#5d7b4d'), C('#8aa66b'), C('#526e45')],
-  meadow: [C('#7f9d65'), C('#8dab6f'), C('#718f5a')],
-  woods: [C('#3b5745'), C('#34503f'), C('#2c4536'), C('#46644f')],
-  path: [C('#b39c77'), C('#a58e6a'), C('#c2ab86'), C('#8f7a5b')],
-  stone: [C('#a39e90'), C('#969184'), C('#aea999'), C('#7a766c'), C('#8b877b')],
-  plank: [C('#8a6a4c'), C('#7b5d42'), C('#946f4f'), C('#4a3829')],
-  rock: [C('#8c9485'), C('#7e8678'), C('#99a191'), C('#6b7267'), C('#7d8a6a')],
-  soil: [C('#6c503b'), C('#5c4331'), C('#7a5c45')],
-  rail: [C('#7c766d'), C('#6c665e'), C('#8a847a'), C('#5a4535'), C('#c3c4c8'), C('#4c4a4a')],
-  floor: [C('#8c6948'), C('#7d5c3f'), C('#977352'), C('#55402e')],
-  tile: [C('#dcd2bb'), C('#c3b79d'), C('#b0a489')],
-  carpet: [C('#6b3a47'), C('#5d313d'), C('#8a5a48'), C('#c49b5a')],
-  void: C('#0d0b12'),
+  // art bible: slate green, night blue, wood brown, lamp gold, pale lavender
+  sand: [C('#d3c4a2'), C('#c2b08d'), C('#e2d6b8'), C('#b4a283')],
+  grass: [C('#5f7d62'), C('#6a8a6a'), C('#52705a'), C('#86a07e'), C('#475f51')],
+  meadow: [C('#6f8f6c'), C('#7e9c76'), C('#627f62')],
+  woods: [C('#34504c'), C('#2e4846'), C('#263d3e'), C('#3f5c54')],
+  path: [C('#a8977d'), C('#9a896f'), C('#b8a68a'), C('#85765f')],
+  stone: [C('#9d9c98'), C('#8f8e8c'), C('#aba9a2'), C('#6f6e72'), C('#84828a')],
+  plank: [C('#80634d'), C('#725743'), C('#8b6c53'), C('#43352d')],
+  rock: [C('#878f8b'), C('#79817e'), C('#949c97'), C('#646b6c'), C('#768674')],
+  soil: [C('#644c3d'), C('#543f33'), C('#735845')],
+  rail: [C('#77736f'), C('#67635f'), C('#85817b'), C('#57443a'), C('#bfc2c8'), C('#48474c')],
+  floor: [C('#84654c'), C('#755940'), C('#8f6f54'), C('#4f3d31')],
+  tile: [C('#d6cdba'), C('#bfb59f'), C('#a99f8b')],
+  carpet: [C('#64394a'), C('#56303f'), C('#86594a'), C('#c09a5c')],
+  void: C('#0c0b13'),
 };
-const FLOWERS = [C('#f3efe4'), C('#efc4cf'), C('#f2d77a'), C('#b8c8ef'), C('#e8a07a')];
+const FLOWERS = [C('#f1ede4'), C('#e6c0cf'), C('#ecd27e'), C('#bcb3e2'), C('#c9b6e8')];
 
 function pick<A>(arr: A[], h: number) { return arr[Math.min(arr.length - 1, Math.floor(h * arr.length))]; }
 const CRISP = new Set<number>([T.STONE, T.PLANK, T.RAIL, T.SOIL, T.FLOOR, T.TILEF, T.WALL, T.VOID, T.CARPET]);
@@ -59,7 +60,7 @@ export function bakeGround(w: World): { ground: HTMLCanvasElement; foam: HTMLCan
       case T.SAND: c = h < 0.06 ? P.sand[1] : h > 0.95 ? P.sand[2] : lo > 0.6 ? P.sand[2] : lo < 0.35 ? P.sand[3] : P.sand[0]; if (h < 0.004) c = C('#f2ece0'); break;
       case T.GRASS: {
         const v = lo + (h2 - 0.5) * 0.15; c = v > 0.62 ? P.grass[1] : v < 0.38 ? P.grass[2] : P.grass[0];
-        const bl = hash2(px, py >> 2, 13); if (bl < 0.06) c = P.grass[4]; else if (bl > 0.97) c = P.grass[3];
+        const bl = hash2(px, py >> 1, 13); if (bl < 0.025) c = P.grass[4]; else if (bl > 0.985) c = P.grass[3];
         break;
       }
       case T.MEADOW: {
@@ -107,7 +108,7 @@ export function bakeGround(w: World): { ground: HTMLCanvasElement; foam: HTMLCan
       }
       if (near <= 16) {
         const sh = near <= 3 ? 0.55 : near <= 6 ? 0.42 : near <= 10 ? 0.28 : 0.14;
-        d[o] = 120; d[o + 1] = 190; d[o + 2] = 182; d[o + 3] = Math.round(sh * 255 * (0.85 + h * 0.15));
+        d[o] = 112; d[o + 1] = 176; d[o + 2] = 178; d[o + 3] = Math.round(sh * 255 * (0.85 + h * 0.15));
         if (near <= 3 || (near <= 6 && hash2(px >> 1, py >> 1, 26) < 0.35)) { fd[o] = 236; fd[o + 1] = 244; fd[o + 2] = 238; fd[o + 3] = 230; }
       }
     }
@@ -123,12 +124,12 @@ export function bakeGround(w: World): { ground: HTMLCanvasElement; foam: HTMLCan
 export function waterTile(frame: number): HTMLCanvasElement {
   const S = 64; const cv = document.createElement('canvas'); cv.width = S; cv.height = S; const ctx = cv.getContext('2d')!;
   const img = ctx.createImageData(S, S); const d = img.data;
-  const base = hex('#2b5a6e'), mid = hex('#336a7d'), lt = hex('#4b8696'), dk = hex('#234b5e');
+  const base = hex('#294f66'), mid = hex('#305d74'), lt = hex('#4a7d92'), dk = hex('#213f57');
   for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
     const o = (y * S + x) * 4;
     const wv = Math.sin((x / S) * Math.PI * 4 + (y / S) * Math.PI * 2 + frame) + Math.sin((y / S) * Math.PI * 6 - frame * 0.5);
     let c = base; if (wv > 1.3) c = lt; else if (wv > 0.6) c = mid; else if (wv < -1.4) c = dk;
-    if (hash2(x, y, 30 + frame) < 0.01) c = hex('#8fc0c4');
+    if (hash2(x, y, 30 + frame) < 0.012) c = hex('#9cc6cc');
     d[o] = c[0]; d[o + 1] = c[1]; d[o + 2] = c[2]; d[o + 3] = 255;
   }
   ctx.putImageData(img, 0, 0); return cv;
