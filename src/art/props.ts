@@ -257,6 +257,14 @@ export function buildProps(): Record<string, Tex> {
   mk('letters', 16, 10, p => { const a = p.mat('#efe6d0', { shk: -0.18 }), b = p.mat('#e2d3b2', { shk: -0.18 }); p.rect(1, 5, 12, 4, a); p.rect(3, 3, 12, 3, b); p.rect(2, 1, 11, 3, a); p.px(11, 2, p.mat('#b23c34', { flat: true })); p.rect(4, 7, 6, 1, p.mat('#9a8a6a', { flat: true })); });
   mk('photoframe', 12, 12, p => { const f = p.mat('#8c6a4a', { shk: -0.3, hik: 0.15 }); p.rect(1, 1, 10, 10, f); p.rect(3, 3, 6, 6, p.mat('#c9b79a', { flat: true })); p.rect(4, 5, 1, 3, p.mat('#5a4a40', { flat: true })); p.rect(7, 5, 1, 3, p.mat('#5a4a40', { flat: true })); p.px(5, 7, p.mat('#b23c34', { flat: true })); });
   mk('noticeboard', 30, 22, p => { p.rect(1, 1, 28, 18, p.mat('#7a5a40', { shk: -0.3 })); p.rect(3, 3, 24, 14, p.mat('#b8996e', { flat: true })); const pa = p.mat('#efe6d0', { shk: -0.15 }); p.rect(5, 5, 7, 8, pa); p.rect(14, 4, 6, 6, p.mat('#e6d9a8', { shk: -0.15 })); p.rect(20, 8, 6, 7, pa); for (const [x, y] of [[8, 5], [17, 4], [23, 8]]) p.px(x, y, p.mat('#c2453d', { flat: true })); p.rect(4, 19, 2, 3, p.mat('#5a4030', { flat: true })); p.rect(24, 19, 2, 3, p.mat('#5a4030', { flat: true })); });
+  // Dino: con khủng long vải của Wren, chữ ký của tác giả giấu trong ngôi nhà màu xanh
+  mk('dino_toy', 18, 17, p => {
+    const g = p.mat('#6f9474', { shk: -0.3, hik: 0.16 }), d = p.mat('#557463', { shk: -0.3 }), cream = p.mat('#e6dcc4', { flat: true }), am = p.mat('#c9944a', { flat: true });
+    const eye = p.mat('#1b1724', { flat: true }), red = p.mat('#a8453c', { flat: true });
+    p.tri(1, 9, 6, 11, 5, 14, d); p.ell(8.5, 11.5, 4, 4, g); p.rect(6, 14, 2, 2, d); p.rect(10, 14, 2, 2, d); p.rect(9, 11, 3, 3, cream);
+    p.ell(11, 5, 4.5, 3.6, g); p.rect(13, 5, 3, 3, g); p.px(5, 4, am); p.px(6, 2, am); p.px(8, 1, am); p.px(4, 8, am);
+    p.px(13, 4, eye); p.rect(7, 8, 6, 1, red); p.px(6, 9, red); p.px(6, 10, red);
+  });
   mk('ladder', 14, 40, p => { const w = p.mat('#8a6a4c', { shk: -0.3, hik: 0.12 }); p.rect(1, 0, 2, 40, w); p.rect(11, 0, 2, 40, w); for (let y = 4; y < 40; y += 6) p.rect(3, y, 8, 2, w); });
   mk('hangplant', 14, 20, p => { p.line(7, 0, 7, 6, p.mat('#5a4a40', { flat: true })); p.rect(4, 6, 7, 5, p.mat('#a0573f', { shk: -0.3 })); const l = p.mat('#557463', { flat: true }), l2 = p.mat('#7c9a7c', { flat: true }); for (const [x, y] of [[3, 11], [5, 14], [9, 12], [11, 16], [4, 17], [7, 19]]) { p.line(7, 10, x, y, l); p.px(x, y, l2); } });
   mk('teacup', 8, 6, p => { const c = p.mat('#f1ede4', { shk: -0.2 }); p.rect(1, 1, 5, 4, c); p.px(6, 2, c); p.rect(2, 1, 3, 1, p.mat('#b5793c', { flat: true })); });

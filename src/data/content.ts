@@ -194,6 +194,7 @@ export function decor(): Decor[] {
   D.push({ tex: 'table', x: 129.6, y: 19.2, solid: [34, 8] }); D.push({ tex: 'jar', x: 129.6, y: 18.5, dz: 3, interact: { id: 'bh_jar', label: 'Chiếc lọ thủy tinh' }, light: { tex: 'glow_cool', r: 0.4, oy: -6, cond: 'always', base: 0.35 } });
   D.push({ tex: 'table', x: 129.2, y: 22.2, solid: [34, 8], interact: { id: 'bh_letter', label: 'Lá thư trên bàn' } });
   D.push({ tex: 'bed', x: 137.2, y: 22.6, solid: [24, 28], tint: 0xb8d0f0, interact: { id: 'bh_bed', label: 'Giường nhỏ' } });
+  D.push({ tex: 'dino_toy', x: 135.2, y: 22.9, interact: { id: 'bh_dino', label: 'Con thú vải cũ' } });
   // lighthouse
   D.push({ tex: 'window_in', x: 143.8, y: 16.9, depth: 10 }); D.push({ tex: 'window_in', x: 149.4, y: 16.9, depth: 10 });
   D.push({ tex: 'lens', x: 146.5, y: 19.4, solid: [30, 10], light: { tex: 'glow_white', r: 1.3, oy: -18, cond: 'always', base: 0.75, flick: 0.05 } });
@@ -862,6 +863,12 @@ export const scripts: Record<string, (c: Ctx) => Promise<void>> = {
     await bhCheck(c);
   },
   async bh_bed(c) { await c.n('Một chiếc giường nhỏ. Tấm chăn thêu hình một con chim, mũi chỉ đã sờn.'); },
+  async bh_dino(c) {
+    if (f('bh_dino')) { await c.n('Dino vẫn ngồi đó, mặt quay ra cửa. Chưa ai dặn nó thôi đợi.'); return; }
+    await c.n('Dưới chân giường có một con khủng long vải màu rêu. Đường khâu ở bụng không thẳng, nhưng rất chặt.');
+    await c.n('Cổ nó quấn một mẩu len đỏ, cắt ra từ đuôi một chiếc khăn.');
+    await c.me('Dino. Nó thức canh để mình ngủ.'); c.set('bh_dino');
+  },
   async clearing(c) {
     if (f('woods_solved')) return;
     await c.fade(() => { c.memMode(true); c.pan(29, 6.5); S.time = Math.max(S.time, 21 * 60); }, 900);
@@ -980,6 +987,7 @@ async function runEnding(c: Ctx, id: string) {
   epi.push({ restore: 'Sổ đăng bạ tập IX nằm trên giá đọc, đủ trang. Rowan thôi xóa sách — ông chuyển sang sửa gáy.', close: 'Sổ đăng bạ tập IX nằm ở ngăn dưới cùng, không khóa. Rowan bảo thế là đủ.', burn: 'Trên giá đọc của thư viện có một khoảng trống. Rowan lau bụi nó mỗi sáng.' }[f('rowan_choice') as string] || '');
   epi.push(f('noah_me') ? 'Bức tranh của Noah giờ treo ở bưu điện: bốn người trước một ngôi nhà xanh, và rất nhiều đom đóm.' : 'Noah vẫn vẽ ngôi nhà xanh. Giờ cậu vẽ thêm đom đóm — rất nhiều, rất nhiều đom đóm.');
   if (f('shells_given')) epi.push('Ở góc bức tranh có mấy vỏ sò nhỏ. Không ai nhớ ai đã vẽ chúng.');
+  if (f('bh_dino')) epi.push('Con khủng long vải được đặt lên bậu cửa sổ nhà xanh. Từ đó nó nhìn thấy cả rừng, cả đường ray.');
   const mins = Math.round(S.playMs / 60000);
   const stats = `${S.memories.length}/17 mảnh ký ức · ${S.day} ngày trên đảo · ${mins} phút · đối diện ${S.score.face} · buông bỏ ${S.score.release}`;
   musicOv = id === 'forgotten' ? 'night' : id === 'letgo' ? 'title' : 'lighthouse';
